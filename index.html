@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  
+  <!-- PWA / Install -->
+  <meta name="theme-color" content="#0f0f12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MSLT Timer" />
+  <meta name="application-name" content="MSLT Timer" />
+  <meta name="description" content="Multiple Sleep Latency Test protocol timer for clinical use" />
+  
+  <!-- iOS icons -->
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+  <link rel="apple-touch-icon" sizes="167x167" href="icon-180.png" />
+  
+  <!-- Standard icons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  
+  <!-- Manifest -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  
+  <title>MSLT Timer</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #1a1a20;
+      --surface-2: #24242c;
+      --text: #f2f2f5;
+      --text-muted: #9a9aa8;
+      --accent: #5b8def;
+      --accent-dim: #3a5a9a;
+      --danger: #e5484d;
+      --warning: #f5a623;
+      --success: #30a46c;
+      --prep: #e5484d;
+      --lightsout: #1a1a20;
+      --sleeping: #2a1a4a;
+      --break: #1a2a3a;
+      --radius: 16px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    /* ---------- Screens ---------- */
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      padding: 16px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* ---------- Header ---------- */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .header h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+
+    /* ---------- Progress ---------- */
+    .progress-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 20px;
+      flex-shrink: 0;
+    }
+    .progress-dot {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--surface-2);
+      transition: background 0.3s;
+    }
+    .progress-dot.done {
+      background: var(--success);
+    }
+    .progress-dot.current {
+      background: var(--accent);
+    }
+    .progress-dot.slept {
+      background: var(--accent);
+      box-shadow: 0 0 0 2px rgba(91, 141, 239, 0.35);
+    }
+
+    /* ---------- Phase label ---------- */
+    .phase-label {
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .phase-label.alert {
+      color: var(--warning);
+    }
+
+    /* ---------- Big timer ---------- */
+    .timer-display {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      font-weight: 300;
+      font-size: clamp(4.5rem, 18vw, 6.5rem);
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin: 8px 0 12px;
+      transition: color 0.3s;
+    }
+    .timer-display.warning {
+      color: var(--warning);
+    }
+    .timer-display.danger {
+      color: var(--danger);
+    }
+
+    .sub-info {
+      text-align: center;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      min-height: 1.4em;
+    }
+
+    /* ---------- Latency chip ---------- */
+    .latency-chip {
+      display: none;
+      text-align: center;
+      margin: 0 auto 16px;
+      padding: 8px 16px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      width: fit-content;
+    }
+    .latency-chip.show {
+      display: block;
+    }
+
+    /* ---------- Controls ---------- */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: auto;
+      padding-top: 16px;
+      padding-bottom: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 14px 22px;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.2s, background 0.2s;
+      min-height: 52px;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    button:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      flex: 1 1 140px;
+      max-width: 280px;
+    }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      flex: 1 1 100px;
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+      flex: 1 1 140px;
+      max-width: 280px;
+    }
+    .btn-accent {
+      background: var(--accent);
+      color: white;
+      flex: 1 1 140px;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--surface-2);
+      flex: 0 0 auto;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+    }
+
+    /* ---------- Welcome screen ---------- */
+    #screen-welcome {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .logo {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+    }
+    .tagline {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+      max-width: 320px;
+    }
+    .info-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      text-align: left;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 28px;
+      max-width: 360px;
+      width: 100%;
+    }
+    .info-card strong {
+      color: var(--text);
+      display: block;
+      margin-bottom: 6px;
+    }
+    .info-card ul {
+      padding-left: 18px;
+    }
+    .info-card li {
+      margin-bottom: 4px;
+    }
+
+    /* ---------- History / Summary ---------- */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0 20px;
+    }
+    .history-item {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+    }
+    .history-item .nap-label {
+      font-weight: 600;
+    }
+    .history-item .latency {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .history-item .no-sleep {
+      color: var(--text-muted);
+    }
+    .summary-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .summary-box .mean {
+      font-size: 2.4rem;
+      font-weight: 300;
+      font-variant-numeric: tabular-nums;
+      margin: 8px 0 4px;
+    }
+    .summary-box .label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ---------- Settings row ---------- */
+    .settings-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .setting-chip {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .setting-chip strong {
+      color: var(--text);
+    }
+
+    /* ---------- Phase backgrounds ---------- */
+    body.phase-prep { background: #1a0a0a; }
+    body.phase-lightsout { background: #0a0a12; }
+    body.phase-sleeping { background: #120a1a; }
+    body.phase-break { background: #0a1218; }
+    body.phase-complete { background: #0f0f12; }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      bottom: calc(24px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      z-index: 100;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---------- Footer note ---------- */
+    .footer-note {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 12px;
+      opacity: 0.7;
+    }
+
+    /* Large tap target for "I fell asleep" */
+    .btn-asleep {
+      background: var(--accent);
+      color: white;
+      width: 100%;
+      max-width: 320px;
+      font-size: 1.15rem;
+      padding: 18px 24px;
+      border-radius: 18px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Welcome -->
+  <div id="screen-welcome" class="screen active">
+    <div class="logo">MSLT Timer</div>
+    <p class="tagline">Multiple Sleep Latency Test protocol timer for clinical use</p>
+
+    <div class="info-card">
+      <strong>Protocol (AASM-aligned)</strong>
+      <ul>
+        <li>5 nap opportunities</li>
+        <li>≈ 2 hours between nap starts</li>
+        <li>20 min max to fall asleep</li>
+        <li>+15 min after sleep onset</li>
+        <li>Records sleep-onset latency</li>
+      </ul>
+    </div>
+
+    <div class="settings-row">
+      <div class="setting-chip">Prep: <strong id="disp-prep">10 min</strong></div>
+      <div class="setting-chip">Interval: <strong>2 h</strong></div>
+    </div>
+
+    <button class="btn-primary" id="btn-start-session" style="width:100%;max-width:280px;">Start Session</button>
+    <p class="footer-note">
+      Keep this tab open. Screen stays awake while running.<br><br>
+      <strong>Install on phone:</strong><br>
+      Android → Chrome menu → “Install app” or “Add to Home screen”<br>
+      iPhone → Safari Share → “Add to Home Screen”
+    </p>
+  </div>
+
+  <!-- Active Timer -->
+  <div id="screen-timer" class="screen">
+    <div class="header">
+      <h1 id="header-title">Nap 1 of 5</h1>
+      <span class="badge" id="phase-badge">Prep</span>
+    </div>
+
+    <div class="progress-bar" id="progress-bar">
+      <div class="progress-dot current" data-nap="1"></div>
+      <div class="progress-dot" data-nap="2"></div>
+      <div class="progress-dot" data-nap="3"></div>
+      <div class="progress-dot" data-nap="4"></div>
+      <div class="progress-dot" data-nap="5"></div>
+    </div>
+
+    <div class="phase-label" id="phase-label">GET READY</div>
+    <div class="timer-display" id="timer-display">10:00</div>
+    <div class="sub-info" id="sub-info">Stay awake · Lights out soon</div>
+    <div class="latency-chip" id="latency-chip">Sleep onset: —</div>
+
+    <div class="controls" id="controls">
+      <!-- dynamically filled -->
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div id="screen-summary" class="screen">
+    <div class="header">
+      <h1>Session Complete</h1>
+    </div>
+
+    <div class="summary-box">
+      <div class="label">Mean Sleep Latency</div>
+      <div class="mean" id="mean-latency">—</div>
+      <div class="label" id="summary-naps">across 5 naps</div>
+    </div>
+
+    <div class="history-list" id="history-list"></div>
+
+    <div class="controls">
+      <button class="btn-secondary" id="btn-new-session">New Session</button>
+      <button class="btn-primary" id="btn-copy-results">Copy Results</button>
+    </div>
+    <p class="footer-note">Results are stored only in this browser session.</p>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ========== Configuration ==========
+    const CONFIG = {
+      prepSeconds: 10 * 60,          // 10 min prep / stay awake
+      lightsOutMaxSeconds: 20 * 60,  // 20 min max to fall asleep
+      postSleepSeconds: 15 * 60,     // 15 min after sleep onset
+      interNapSeconds: 2 * 60 * 60,  // 2 hours between nap starts
+      totalNaps: 5,
+      warningThreshold: 60,          // last 60s warning color
+      dangerThreshold: 15            // last 15s danger color
+    };
+
+    // ========== State ==========
+    const state = {
+      currentNap: 1,                 // 1–5
+      phase: 'idle',                 // idle | prep | lightsout | sleeping | break | complete
+      remaining: 0,                  // seconds remaining in current phase
+      elapsedInPhase: 0,
+      napStartTimestamps: [],        // lights-out time for each nap (ms)
+      sleepOnsets: [],               // ms or null
+      latencies: [],                 // seconds or 20*60 if no sleep
+      timerId: null,
+      paused: false,
+      pausedRemaining: 0,
+      wakeLock: null,
+      sessionStart: null
+    };
+
+    // ========== DOM ==========
+    const $ = id => document.getElementById(id);
+    const screens = {
+      welcome: $('screen-welcome'),
+      timer: $('screen-timer'),
+      summary: $('screen-summary')
+    };
+
+    // ========== Utilities ==========
+    function formatTime(seconds) {
+      const s = Math.max(0, Math.floor(seconds));
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function formatLatency(seconds) {
+      if (seconds == null) return '—';
+      const m = Math.floor(seconds / 60);
+      const s = Math.round(seconds % 60);
+      if (m === 0) return `${s}s`;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function showScreen(name) {
+      Object.values(screens).forEach(el => el.classList.remove('active'));
+      screens[name].classList.add('active');
+    }
+
+    function setPhaseClass(phase) {
+      document.body.className = '';
+      if (phase) document.body.classList.add(`phase-${phase}`);
+    }
+
+    function toast(msg, ms = 2200) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._tid);
+      t._tid = setTimeout(() => t.classList.remove('show'), ms);
+    }
+
+    // ========== Audio + Vibration ==========
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        try {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {}
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBeep(type = 'normal') {
+      ensureAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'alert') {
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(660, now + 0.15);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === 'end') {
+        [523, 659, 784].forEach((f, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.2, now + i * 0.18);
+          g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.18 + 0.25);
+          o.start(now + i * 0.18);
+          o.stop(now + i * 0.18 + 0.25);
+        });
+      } else {
+        osc.frequency.value = 720;
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+    }
+
+    function vibrate(pattern = [200]) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (e) {}
+      }
+    }
+
+    function alertUser(type = 'normal') {
+      playBeep(type);
+      if (type === 'alert') vibrate([300, 100, 300]);
+      else if (type === 'end') vibrate([200, 80, 200, 80, 400]);
+      else vibrate([150]);
+    }
+
+    // ========== Wake Lock ==========
+    async function requestWakeLock() {
+      if ('wakeLock' in navigator) {
+        try {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          state.wakeLock.addEventListener('release', () => {
+            state.wakeLock = null;
+          });
+        } catch (e) {
+          console.warn('Wake Lock failed:', e);
+        }
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (state.wakeLock) {
+        try { await state.wakeLock.release(); } catch (e) {}
+        state.wakeLock = null;
+      }
+    }
+
+    // Re-acquire on visibility change
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && state.phase !== 'idle' && state.phase !== 'complete') {
+        await requestWakeLock();
+      }
+    });
+
+    // ========== Timer Core ==========
+    function clearTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function tick() {
+      if (state.paused) return;
+
+      state.remaining -= 1;
+      state.elapsedInPhase += 1;
+      updateDisplay();
+
+      // Warning / danger colors
+      const td = $('timer-display');
+      td.classList.remove('warning', 'danger');
+      if (state.remaining <= CONFIG.dangerThreshold && state.remaining > 0) {
+        td.classList.add('danger');
+      } else if (state.remaining <= CONFIG.warningThreshold && state.remaining > 0) {
+        td.classList.add('warning');
+      }
+
+      // End-of-phase alerts
+      if (state.remaining === 10 || state.remaining === 5) {
+        alertUser('normal');
+      }
+
+      if (state.remaining <= 0) {
+        clearTimer();
+        onPhaseComplete();
+      }
+    }
+
+    function startCountdown(seconds) {
+      clearTimer();
+      state.remaining = seconds;
+      state.elapsedInPhase = 0;
+      state.paused = false;
+      updateDisplay();
+      state.timerId = setInterval(tick, 1000);
+    }
+
+    // ========== Phase Transitions ==========
+    function enterPrep() {
+      state.phase = 'prep';
+      setPhaseClass('prep');
+      $('header-title').textContent = `Nap ${state.currentNap} of ${CONFIG.totalNaps}`;
+      $('phase-badge').textContent = 'Prep';
+      $('phase-label').textContent = 'STAY AWAKE · GET READY';
+      $('phase-label').classList.remove('alert');
+      $('sub-info').textContent = 'Lights out in a few minutes';
+      $('latency-chip').classList.remove('show');
+      updateProgress();
+      renderControls(['pause', 'restart-nap', 'skip-prep']);
+      alertUser('alert');
+      startCountdown(CONFIG.prepSeconds);
+    }
+
+    function enterLightsOut() {
+      state.phase = 'lightsout';
+      setPhaseClass('lightsout');
+      $('phase-badge').textContent = 'Lights Out';
+      $('phase-label').textContent = 'LIGHTS OUT';
+      $('phase-label').classList.add('alert');
+      $('sub-info').textContent = 'Try to fall asleep · Max 20 min';
+      $('latency-chip').classList.remove('show');
+
+      // Record lights-out timestamp
+      const now = Date.now();
+      state.napStartTimestamps[state.currentNap - 1] = now;
+
+      updateProgress();
+      renderControls(['asleep', 'pause', 'no-sleep']);
+      alertUser('alert');
+      startCountdown(CONFIG.lightsOutMaxSeconds);
+    }
+
+    function enterSleeping(latencySeconds) {
+      state.phase = 'sleeping';
+      setPhaseClass('sleeping');
+      $('phase-badge').textContent = 'Sleeping';
+      $('phase-label').textContent = 'SLEEP ONSET RECORDED';
+      $('phase-label').classList.remove('alert');
+      $('sub-info').textContent = 'Continue for 15 minutes';
+      $('latency-chip').textContent = `Sleep onset: ${formatLatency(latencySeconds)}`;
+      $('latency-chip').classList.add('show');
+
+      state.sleepOnsets[state.currentNap - 1] = Date.now();
+      state.latencies[state.currentNap - 1] = latencySeconds;
+
+      updateProgress();
+      renderControls(['pause', 'end-nap']);
+      alertUser('normal');
+      startCountdown(CONFIG.postSleepSeconds);
+    }
+
+    function enterBreak() {
+      state.phase = 'break';
+      setPhaseClass('break');
+      $('phase-badge').textContent = 'Break';
+      $('phase-label').textContent = 'BETWEEN NAPS';
+      $('phase-label').classList.remove('alert');
+      $('sub-info').textContent = `Next: Nap ${state.currentNap + 1} · Stay awake`;
+      $('latency-chip').classList.remove('show');
+
+      // Calculate remaining time until next nap should start
+      // Target: 2 hours from previous lights-out
+      const prevLightsOut = state.napStartTimestamps[state.currentNap - 1];
+      const targetNext = prevLightsOut + CONFIG.interNapSeconds * 1000;
+      const remainingMs = Math.max(0, targetNext - Date.now());
+      const remainingSec = Math.ceil(remainingMs / 1000);
+
+      // Ensure at least a short break if running late
+      const breakSec = Math.max(remainingSec, 60);
+
+      updateProgress();
+      renderControls(['pause', 'skip-break']);
+      alertUser('end');
+      startCountdown(breakSec);
+    }
+
+    function finishNap(noSleep = false) {
+      if (noSleep && state.phase === 'lightsout') {
+        // No sleep: latency = 20 min
+        state.sleepOnsets[state.currentNap - 1] = null;
+        state.latencies[state.currentNap - 1] = CONFIG.lightsOutMaxSeconds;
+        toast('No sleep recorded · Latency = 20:00');
+      }
+
+      clearTimer();
+
+      if (state.currentNap >= CONFIG.totalNaps) {
+        enterComplete();
+      } else {
+        enterBreak();
+      }
+    }
+
+    function enterComplete() {
+      state.phase = 'complete';
+      setPhaseClass('complete');
+      clearTimer();
+      releaseWakeLock();
+      renderSummary();
+      showScreen('summary');
+      alertUser('end');
+    }
+
+    function onPhaseComplete() {
+      switch (state.phase) {
+        case 'prep':
+          enterLightsOut();
+          break;
+        case 'lightsout':
+          // Time expired without pressing "I fell asleep"
+          finishNap(true);
+          break;
+        case 'sleeping':
+          finishNap(false);
+          break;
+        case 'break':
+          state.currentNap += 1;
+          enterPrep();
+          break;
+      }
+    }
+
+    // ========== Display & Controls ==========
+    function updateDisplay() {
+      $('timer-display').textContent = formatTime(state.remaining);
+    }
+
+    function updateProgress() {
+      const dots = document.querySelectorAll('.progress-dot');
+      dots.forEach((dot, i) => {
+        const nap = i + 1;
+        dot.classList.remove('done', 'current', 'slept');
+        if (nap < state.currentNap) {
+          dot.classList.add('done');
+          if (state.sleepOnsets[i] != null) dot.classList.add('slept');
+        } else if (nap === state.currentNap) {
+          dot.classList.add('current');
+        }
+      });
+    }
+
+    function renderControls(buttons) {
+      const container = $('controls');
+      container.innerHTML = '';
+
+      const defs = {
+        'asleep': {
+          label: 'I fell asleep',
+          cls: 'btn-asleep',
+          action: () => {
+            if (state.phase !== 'lightsout') return;
+            const latency = CONFIG.lightsOutMaxSeconds - state.remaining;
+            enterSleeping(latency);
+          }
+        },
+        'no-sleep': {
+          label: 'No sleep (20 min)',
+          cls: 'btn-ghost',
+          action: () => finishNap(true)
+        },
+        'pause': {
+          label: state.paused ? 'Resume' : 'Pause',
+          cls: 'btn-secondary',
+          action: togglePause
+        },
+        'restart-nap': {
+          label: 'Restart Nap',
+          cls: 'btn-ghost',
+          action: () => {
+            if (confirm('Restart current nap from prep?')) {
+              enterPrep();
+            }
+          }
+        },
+        'skip-prep': {
+          label: 'Skip Prep',
+          cls: 'btn-ghost',
+          action: () => {
+            clearTimer();
+            enterLightsOut();
+          }
+        },
+        'skip-break': {
+          label: 'Start Next Nap Now',
+          cls: 'btn-accent',
+          action: () => {
+            clearTimer();
+            state.currentNap += 1;
+            enterPrep();
+          }
+        },
+        'end-nap': {
+          label: 'End Nap Early',
+          cls: 'btn-ghost',
+          action: () => {
+            if (confirm('End this nap opportunity now?')) {
+              finishNap(false);
+            }
+          }
+        }
+      };
+
+      buttons.forEach(key => {
+        const d = defs[key];
+        if (!d) return;
+        const btn = document.createElement('button');
+        btn.className = d.cls;
+        btn.textContent = d.label;
+        btn.addEventListener('click', d.action);
+        container.appendChild(btn);
+      });
+    }
+
+    function togglePause() {
+      if (state.paused) {
+        state.paused = false;
+        toast('Resumed');
+        // restart interval
+        clearTimer();
+        state.timerId = setInterval(tick, 1000);
+      } else {
+        state.paused = true;
+        toast('Paused');
+      }
+      // re-render so Pause ↔ Resume label updates
+      const currentButtons = Array.from($('controls').children).map(b => {
+        // approximate which buttons are active
+        return null;
+      });
+      // simpler: re-render based on phase
+      if (state.phase === 'prep') renderControls(['pause', 'restart-nap', 'skip-prep']);
+      else if (state.phase === 'lightsout') renderControls(['asleep', 'pause', 'no-sleep']);
+      else if (state.phase === 'sleeping') renderControls(['pause', 'end-nap']);
+      else if (state.phase === 'break') renderControls(['pause', 'skip-break']);
+    }
+
+    // ========== Summary ==========
+    function renderSummary() {
+      const list = $('history-list');
+      list.innerHTML = '';
+
+      let sum = 0;
+      let count = 0;
+
+      for (let i = 0; i < CONFIG.totalNaps; i++) {
+        const lat = state.latencies[i];
+        const item = document.createElement('div');
+        item.className = 'history-item';
+
+        const label = document.createElement('span');
+        label.className = 'nap-label';
+        label.textContent = `Nap ${i + 1}`;
+
+        const val = document.createElement('span');
+        if (lat == null) {
+          val.className = 'no-sleep';
+          val.textContent = 'Not recorded';
+        } else {
+          val.className = 'latency';
+          val.textContent = formatLatency(lat);
+          sum += lat;
+          count += 1;
+        }
+
+        item.appendChild(label);
+        item.appendChild(val);
+        list.appendChild(item);
+      }
+
+      const meanEl = $('mean-latency');
+      if (count > 0) {
+        const meanSec = sum / count;
+        meanEl.textContent = formatLatency(meanSec);
+        $('summary-naps').textContent = `across ${count} nap${count > 1 ? 's' : ''}`;
+      } else {
+        meanEl.textContent = '—';
+        $('summary-naps').textContent = 'no latencies recorded';
+      }
+    }
+
+    function copyResults() {
+      let text = 'MSLT Session Results\n';
+      text += `Date: ${new Date().toLocaleString()}\n\n`;
+      for (let i = 0; i < CONFIG.totalNaps; i++) {
+        const lat = state.latencies[i];
+        text += `Nap ${i + 1}: ${lat != null ? formatLatency(lat) : '—'}\n`;
+      }
+      const valid = state.latencies.filter(l => l != null);
+      if (valid.length) {
+        const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
+        text += `\nMean Sleep Latency: ${formatLatency(mean)}\n`;
+      }
+      navigator.clipboard.writeText(text).then(() => {
+        toast('Results copied to clipboard');
+      }).catch(() => {
+        toast('Could not copy — long-press to select');
+      });
+    }
+
+    // ========== Session Control ==========
+    function startSession() {
+      // Reset state
+      state.currentNap = 1;
+      state.phase = 'prep';
+      state.napStartTimestamps = [];
+      state.sleepOnsets = [];
+      state.latencies = [];
+      state.paused = false;
+      state.sessionStart = Date.now();
+
+      ensureAudio();
+      requestWakeLock();
+      showScreen('timer');
+      enterPrep();
+    }
+
+    function newSession() {
+      releaseWakeLock();
+      clearTimer();
+      state.phase = 'idle';
+      setPhaseClass(null);
+      showScreen('welcome');
+    }
+
+    // ========== Event Listeners ==========
+    $('btn-start-session').addEventListener('click', startSession);
+    $('btn-new-session').addEventListener('click', newSession);
+    $('btn-copy-results').addEventListener('click', copyResults);
+
+    // Prevent accidental close / back
+    window.addEventListener('beforeunload', (e) => {
+      if (state.phase !== 'idle' && state.phase !== 'complete') {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    // Initial
+    $('disp-prep').textContent = `${CONFIG.prepSeconds / 60} min`;
+
+    // ========== PWA / Service Worker ==========
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((reg) => console.log('SW registered', reg.scope))
+          .catch((err) => console.warn('SW registration failed', err));
+      });
+    }
+
+    // Optional: capture install prompt
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      // Show a subtle install hint if desired
+      const note = document.querySelector('.footer-note');
+      if (note && !document.getElementById('install-btn')) {
+        const btn = document.createElement('button');
+        btn.id = 'install-btn';
+        btn.className = 'btn-secondary';
+        btn.style.marginTop = '12px';
+        btn.style.width = '100%';
+        btn.style.maxWidth = '280px';
+        btn.textContent = 'Install App';
+        btn.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            btn.remove();
+          }
+          deferredPrompt = null;
+        });
+        note.parentNode.insertBefore(btn, note);
+      }
+    });
+  </script>
+</body>
+</html>
